@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Damage Calculator</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div id="licenseOverlay" class="overlay">
+  <div class="popup">
+    <h2>License Agreement</h2>
+
+    <p>
+      This tool is provided for personal, non-commercial use only.
+    </p>
+
+    <p>
+      By continuing, you agree not to copy, redistribute, or republish this project without permission.
+    </p>
+
+    <button id="acceptBtn">I Agree</button>
+  </div>
+</div>
+
+  <div class="container">
+    <div class="field">
+      <label>Weapon Damage:</label>
+      <div class="input-wrap">
+        <input type="number" id="weaponDamage" min="1" onkeydown="blockInvalid(event)">
+      </div>
+    </div>
+    <div class="field">
+      <label>Skill Tree:</label>
+      <div class="input-wrap">
+        <input type="number" class="scaled" min="1" onkeydown="blockInvalid(event)">
+      </div>
+    </div>
+
+    <div class="stats-panel">
+
+  <div class="header">
+    <div></div>
+    <div>Magic:</div>
+    <div>Weapon:</div>
+  </div>
+
+  <div class="row">
+    <div class="label">Armor:</div>
+    <div class="input-wrap">
+    <input type="number" class="scaled" min="1" onkeydown="blockInvalid(event)">
+    </div>
+    <div class="input-wrap">
+    <input type="number" class="scaled" min="1" onkeydown="blockInvalid(event)">
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="label">Ring:</div>
+    <div class="input-wrap">
+      <input type="number" class="scaled" min="1" onkeydown="blockInvalid(event)">
+    </div>
+    <div class="input-wrap">
+      <input type="number" class="scaled" min="1" onkeydown="blockInvalid(event)">
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="label">Class:</div>
+    <div class="input-wrap">
+      <input type="number" class="scaled"  min="1" onkeydown="blockInvalid(event)">
+    </div>
+    <div class="input-wrap">
+      <input type="number" class="scaled"  min="1" onkeydown="blockInvalid(event)">
+    </div>
+  </div>
+
+  <div class="checkbox-field">
+  <label>
+    <input type="checkbox" id="armorMatch">
+    <span class="custom-box"></span>
+    Armor matches Weapon Element
+  </label>
+</div>
+
+<div class="checkbox-field">
+  <label>
+    <input type="checkbox" id="ringMatch">
+    <span class="custom-box"></span>
+    Ring matches Weapon Element
+  </label>
+</div>
+
+</div>
+  <div class="button-row">
+    <button onclick="calculate()">Submit</button>
+    <button class="reset-btn" onclick="resetCalculator()">Reset</button>
+  </div>
+
+<p>
+  <a href="how-to-use.html" class="help-link" style="color:#777777;">How to Use?</a>
+</p>
+
+    <p id="result"></p>
+
+    <p class="copyright">
+  © <span id="year"></span> DiamondAD. All rights reserved.
+  <a href="terms.html" style="color:#50bb54;">Terms of Use</a>
+  <a> & </a>
+  <a href="privacy.html" style="color:#50bb54;">Privacy Policy</a>
+  
+</p>
+
+    </div>
+
+  </div>
+
+<script>
+
+window.addEventListener("DOMContentLoaded", () => {
+  const overlay = document.getElementById("licenseOverlay");
+  const btn = document.getElementById("acceptBtn");
+
+  if (!overlay || !btn) return;
+
+  const accepted = localStorage.getItem("licenseAccepted");
+
+  // show if NOT accepted
+  if (accepted === "true") {
+    overlay.classList.remove("show");
+  } else {
+    overlay.classList.add("show");
+  }
+
+  btn.addEventListener("click", () => {
+    localStorage.setItem("licenseAccepted", "true");
+
+    overlay.classList.remove("show");
+  });
+});
+
+function initSize() {
+  const container = document.querySelector(".container");
+
+  const w = window.innerWidth;
+
+  // tune starting size based on screen width
+  let targetWidth;
+
+  if (w < 500) {
+    targetWidth = w * 0.92; // small phones
+  } else if (w < 900) {
+    targetWidth = w * 0.75; // tablets / small laptops
+  } else {
+    targetWidth = 600; // desktop cap
+  }
+
+  container.style.width = targetWidth + "px";
+}
+
+window.addEventListener("load", initSize);
+window.addEventListener("resize", initSize);
+
+function updateContainerSize() {
+  const container = document.querySelector(".container");
+
+  const w = window.innerWidth;
+
+  let targetWidth;
+
+  if (w < 500) {
+    targetWidth = w * 0.92;
+  } else if (w < 900) {
+    targetWidth = w * 0.75;
+  } else {
+    targetWidth = 520;
+  }
+
+  container.style.width = targetWidth + "px";
+}
+
+window.addEventListener("load", updateContainerSize);
+window.addEventListener("resize", updateContainerSize);
+
+let typingInterval = null;
+let typingTimer = null;
+let isTyping = false;
+
+function typeText(element, text, speed = 40) {
+  if (isTyping) return;
+
+  isTyping = true;
+  clearInterval(typingTimer);
+
+  let i = 0;
+  element.textContent = "";
+
+  typingTimer = setInterval(() => {
+    element.textContent = text.slice(0, i + 1);
+    i++;
+
+    if (i >= text.length) {
+      clearInterval(typingTimer);
+      typingTimer = null;
+      isTyping = false;
+    }
+  }, speed);
+}
+
+function animateDamage(finalValue) {
+  let display = document.getElementById("result");
+
+  let duration = 900;
+  let startTime = null;
+
+  function easeOutCubic(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  function animate(timestamp) {
+    if (!startTime) startTime = timestamp;
+
+    let progress = (timestamp - startTime) / duration;
+
+    if (progress > 1) progress = 1;
+
+    let eased = easeOutCubic(progress);
+    let current = finalValue * eased;
+
+    let full = current.toFixed(2);
+    let [intPart, decimalPart] = full.split(".");
+
+    display.innerHTML =
+      `Damage = ${intPart}.<span class="decimal">${decimalPart}</span>`;
+
+    if (progress < 1) {
+      requestAnimationFrame(animate);
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+
+function blockInvalid(e) {
+  // Block minus
+  if (e.key === '-') {
+    e.preventDefault();
+  }
+
+  // Block 0 ONLY if it's the first character
+  if (e.key === '0' && e.target.value.length === 0) {
+    e.preventDefault();
+  }
+}
+
+function resetCalculator() {
+  // Clear all text/number inputs
+  document.querySelectorAll("input").forEach(input => {
+    if (input.type === "checkbox") {
+      input.checked = false; // reset checkbox
+    } else {
+      input.value = ""; // reset text/number
+    }
+  });
+
+  // Clear result
+  document.getElementById("result").innerHTML = "";
+}
+
+function calculate() {
+
+  let weaponInput = document.getElementById("weaponDamage");
+  let weaponDamage = parseFloat(weaponInput.value);
+
+  // REQUIRED CHECK
+  if (weaponInput.value === "" || weaponDamage < 1) {
+    let resultBox = document.getElementById("result");
+typeText(resultBox, "⚔ Weapon damage is required!", 35);
+return;
+  }
+
+  let result = weaponDamage; // base damage starts here
+  let hasInput = false;
+
+  // Scaled inputs
+  let scaledInputs = document.querySelectorAll(".scaled");
+
+  scaledInputs.forEach(input => {
+    let val = parseFloat(input.value);
+
+    if (!isNaN(val) && val >= 1) {
+      hasInput = true;
+      result *= (1 + val / 100);
+    }
+  });
+
+  // No extra inputs
+  if (!hasInput) {
+    let resultBox = document.getElementById("result");
+    typeText(resultBox, "Please enter atleast one other value first!", 35);
+    return;
+  }
+
+  // Element bonuses
+  let armorMatch = document.getElementById("armorMatch").checked;
+  let ringMatch = document.getElementById("ringMatch").checked;
+
+  if (armorMatch) result *= 1.25;
+  if (ringMatch) result *= 1.20;
+
+  animateDamage(result);
+}
+
+let inputs = document.querySelectorAll("input");
+let dirty = false;
+
+inputs.forEach(input => {
+  input.addEventListener("input", () => {
+    dirty = true;
+    document.getElementById("result").innerHTML = "";
+  });
+});
+
+window.addEventListener("DOMContentLoaded", () => {
+  const c = document.querySelector(".container");
+  c.style.opacity = 1;
+  c.style.transform = "scale(1)";
+  document.getElementById("year").textContent = new Date().getFullYear();
+});
+
+</script>
+
+</body>
+</html>
